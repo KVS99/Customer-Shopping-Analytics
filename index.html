@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer Shopping Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg:      #070B14;
+    --surface: #0E1521;
+    --card:    #131C2E;
+    --border:  #1E2D45;
+    --blue:    #3B82F6;
+    --green:   #10B981;
+    --amber:   #F59E0B;
+    --red:     #EF4444;
+    --purple:  #8B5CF6;
+    --pink:    #EC4899;
+    --teal:    #14B8A6;
+    --text:    #E2E8F0;
+    --muted:   #64748B;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Space Grotesk',sans-serif; min-height:100vh; }
+
+  /* NAV */
+  nav {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:1rem 2rem; border-bottom:1px solid var(--border);
+    background:rgba(7,11,20,0.9); backdrop-filter:blur(12px);
+    position:sticky; top:0; z-index:100;
+  }
+  .logo { display:flex; align-items:center; gap:.6rem; }
+  .logo-icon { width:34px; height:34px; background:linear-gradient(135deg,var(--blue),var(--purple)); border-radius:8px;
+    display:flex; align-items:center; justify-content:center; font-size:1.1rem; }
+  .logo h1 { font-size:1rem; font-weight:600; letter-spacing:.02em; }
+  .logo span { color:var(--muted); font-size:.8rem; }
+  .nav-pills { display:flex; gap:.5rem; }
+  .pill { padding:.35rem .9rem; border-radius:20px; font-size:.8rem; cursor:pointer; border:1px solid var(--border);
+    background:transparent; color:var(--muted); transition:all .2s; }
+  .pill:hover, .pill.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+
+  /* MAIN */
+  main { max-width:1400px; margin:0 auto; padding:2rem; }
+  .section-title { font-size:1.2rem; font-weight:600; margin-bottom:1.2rem; color:var(--text);
+    display:flex; align-items:center; gap:.5rem; }
+  .section-title::before { content:''; width:4px; height:1.2em; background:var(--blue); border-radius:2px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:1rem; margin-bottom:2rem; }
+  .kpi-card {
+    background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.4rem 1.2rem;
+    position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s;
+  }
+  .kpi-card:hover { transform:translateY(-3px); box-shadow:0 8px 30px rgba(0,0,0,.4); }
+  .kpi-card::after { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .kpi-card.blue::after   { background:var(--blue); }
+  .kpi-card.green::after  { background:var(--green); }
+  .kpi-card.amber::after  { background:var(--amber); }
+  .kpi-card.purple::after { background:var(--purple); }
+  .kpi-card.red::after    { background:var(--red); }
+  .kpi-card.teal::after   { background:var(--teal); }
+  .kpi-icon { font-size:1.6rem; margin-bottom:.6rem; }
+  .kpi-label { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:.3rem; }
+  .kpi-value { font-family:'JetBrains Mono',monospace; font-size:1.6rem; font-weight:600; }
+  .kpi-card.blue   .kpi-value { color:var(--blue);   }
+  .kpi-card.green  .kpi-value { color:var(--green);  }
+  .kpi-card.amber  .kpi-value { color:var(--amber);  }
+  .kpi-card.purple .kpi-value { color:var(--purple); }
+  .kpi-card.red    .kpi-value { color:var(--red);    }
+  .kpi-card.teal   .kpi-value { color:var(--teal);   }
+  .kpi-delta { margin-top:.4rem; font-size:.75rem; color:var(--green); }
+  .kpi-delta.neg { color:var(--red); }
+
+  /* CHART GRID */
+  .chart-row { display:grid; gap:1.2rem; margin-bottom:1.4rem; }
+  .chart-row.two   { grid-template-columns: 2fr 1fr; }
+  .chart-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .chart-row.equal { grid-template-columns: 1fr 1fr; }
+  .chart-card {
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:1.4rem; position:relative; overflow:hidden;
+  }
+  .chart-card h3 { font-size:.85rem; font-weight:600; text-transform:uppercase;
+    letter-spacing:.07em; color:var(--muted); margin-bottom:1.2rem; }
+  .chart-wrapper { position:relative; height:260px; }
+  .chart-wrapper.tall { height:320px; }
+
+  /* TABLE */
+  .table-card { background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:1.4rem; }
+  .table-header { padding:1rem 1.4rem; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between; }
+  .table-header h3 { font-size:.85rem; font-weight:600; text-transform:uppercase;
+    letter-spacing:.07em; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; }
+  thead th { padding:.7rem 1.2rem; text-align:left; font-size:.75rem; text-transform:uppercase;
+    letter-spacing:.06em; color:var(--muted); border-bottom:1px solid var(--border); }
+  tbody td { padding:.75rem 1.2rem; font-size:.85rem; border-bottom:1px solid rgba(30,45,69,.5); }
+  tbody tr:last-child td { border-bottom:none; }
+  tbody tr:hover { background:rgba(59,130,246,.04); }
+  .badge { display:inline-block; padding:.2rem .6rem; border-radius:20px; font-size:.7rem; font-weight:600; }
+  .badge.champions     { background:rgba(16,185,129,.15); color:var(--green); }
+  .badge.loyal         { background:rgba(59,130,246,.15); color:var(--blue);  }
+  .badge.potential     { background:rgba(139,92,246,.15); color:var(--purple);}
+  .badge.at-risk       { background:rgba(239,68,68,.15);  color:var(--red);   }
+  .badge.new           { background:rgba(245,158,11,.15); color:var(--amber); }
+  .badge.lost          { background:rgba(100,116,139,.15);color:var(--muted); }
+
+  /* SEGMENT DONUT */
+  .seg-row { display:flex; gap:1.2rem; margin-bottom:1.4rem; }
+  .seg-chart { flex:1; }
+  .seg-legend { display:flex; flex-direction:column; justify-content:center; gap:.6rem; min-width:180px; }
+  .seg-item { display:flex; align-items:center; gap:.6rem; }
+  .seg-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .seg-item-label { font-size:.8rem; flex:1; }
+  .seg-item-val { font-family:'JetBrains Mono',monospace; font-size:.8rem; color:var(--muted); }
+
+  /* FOOTER */
+  footer { text-align:center; padding:2rem; color:var(--muted); font-size:.78rem; border-top:1px solid var(--border); margin-top:1rem; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-icon">🛒</div>
+    <div>
+      <h1>ShopAnalytics</h1>
+      <span>Customer Behavior Intelligence</span>
+    </div>
+  </div>
+  <div class="nav-pills">
+    <button class="pill active">Overview</button>
+    <button class="pill">Segments</button>
+    <button class="pill">Products</button>
+    <button class="pill">Trends</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">$2.41M</div>
+      <div class="kpi-delta">↑ 18.3% vs prior year</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-icon">🛍️</div>
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">7,225</div>
+      <div class="kpi-delta">↑ 12.1% vs prior year</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-icon">👥</div>
+      <div class="kpi-label">Unique Customers</div>
+      <div class="kpi-value">998</div>
+      <div class="kpi-delta">↑ 8.7% growth</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">$333.80</div>
+      <div class="kpi-delta">↑ 5.5% vs prior year</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-icon">🔁</div>
+      <div class="kpi-label">Repeat Rate</div>
+      <div class="kpi-value">73.4%</div>
+      <div class="kpi-delta">↑ 2.1 pts</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-icon">⚠️</div>
+      <div class="kpi-label">Churn Rate</div>
+      <div class="kpi-value">22.1%</div>
+      <div class="kpi-delta neg">↑ 1.3 pts (watch)</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Revenue trend + Channel -->
+  <div class="section-title">Revenue Trends</div>
+  <div class="chart-row two">
+    <div class="chart-card">
+      <h3>Monthly Revenue Trend</h3>
+      <div class="chart-wrapper"><canvas id="monthlyChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue by Channel</h3>
+      <div class="chart-wrapper"><canvas id="channelChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Category + Quarterly -->
+  <div class="chart-row equal">
+    <div class="chart-card">
+      <h3>Revenue by Category</h3>
+      <div class="chart-wrapper tall"><canvas id="categoryChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Quarterly Comparison</h3>
+      <div class="chart-wrapper tall"><canvas id="quarterlyChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Segment section -->
+  <div class="section-title">Customer Segments</div>
+  <div class="chart-row three">
+    <div class="chart-card">
+      <h3>Segment Distribution</h3>
+      <div class="chart-wrapper"><canvas id="segmentDonut"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Segment AOV</h3>
+      <div class="chart-wrapper"><canvas id="segmentAOV"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Order Frequency by Segment</h3>
+      <div class="chart-wrapper"><canvas id="segmentFreq"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top Products Table -->
+  <div class="section-title">Top Products</div>
+  <div class="table-card">
+    <div class="table-header"><h3>Top 10 Products by Revenue</h3></div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Product</th><th>Category</th>
+          <th>Units Sold</th><th>Revenue</th><th>Avg Price</th>
+        </tr>
+      </thead>
+      <tbody id="productTable"></tbody>
+    </table>
+  </div>
+
+  <!-- Segment table -->
+  <div class="section-title">Segment Summary</div>
+  <div class="table-card">
+    <div class="table-header"><h3>Customer Segment Performance</h3></div>
+    <table>
+      <thead>
+        <tr><th>Segment</th><th>Customers</th><th>Orders</th><th>Revenue</th><th>AOV</th><th>Orders/Customer</th></tr>
+      </thead>
+      <tbody id="segTable"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  Customer Shopping Analytics Dashboard · Built with SQL, Python & Chart.js ·
+  Data: Synthetic 2023-2024 · 1,000 customers · 8,500 orders
+</footer>
+
+<script>
+// ── THEME ──────────────────────────────────────────────────
+const C = {
+  blue:'#3B82F6', green:'#10B981', amber:'#F59E0B',
+  red:'#EF4444',  purple:'#8B5CF6', pink:'#EC4899',
+  teal:'#14B8A6', orange:'#F97316',
+  surface:'#131C2E', border:'#1E2D45', text:'#E2E8F0', muted:'#64748B'
+};
+const palette = [C.blue,C.green,C.amber,C.red,C.purple,C.pink,C.teal,C.orange];
+
+Chart.defaults.color        = C.muted;
+Chart.defaults.font.family  = 'Space Grotesk';
+Chart.defaults.borderColor  = C.border;
+
+const gridOpts = { grid:{ color:C.border }, ticks:{ color:C.muted } };
+const fmt$ = v => '$'+v.toLocaleString();
+
+// ── DATA ───────────────────────────────────────────────────
+const months = ['Jan 23','Feb 23','Mar 23','Apr 23','May 23','Jun 23',
+                 'Jul 23','Aug 23','Sep 23','Oct 23','Nov 23','Dec 23',
+                 'Jan 24','Feb 24','Mar 24','Apr 24','May 24','Jun 24',
+                 'Jul 24','Aug 24','Sep 24','Oct 24','Nov 24','Dec 24'];
+const monthlyRev = [72400,68200,81500,79800,85300,88100,
+                    92400,89700,94200,108500,142300,168900,
+                    78200,74500,87300,86100,91400,95600,
+                    99200,96800,102400,118700,158400,185200];
+
+const categories = ['Electronics','Clothing','Home & Garden','Sports','Books','Beauty','Toys','Grocery'];
+const catRev     = [524800,412300,318500,276400,198700,165300,142100,89600];
+
+const segments = ['Champions','Loyal Customers','Potential Loyalists','At Risk','New Customers','Lost'];
+const segCount  = [148,196,251,149,153,101];
+const segAOV    = [542,418,346,287,312,198];
+const segFreq   = [8.4,6.1,4.3,2.9,2.1,1.2];
+
+const quarters  = ['Q1 23','Q2 23','Q3 23','Q4 23','Q1 24','Q2 24','Q3 24','Q4 24'];
+const qRev23    = [222100,253200,276300,419700, null, null, null, null];
+const qRev24    = [null, null, null, null, 240000,273100,298400,462300];
+
+const products = [
+  {name:'Smart Watch',       cat:'Electronics', units:312, rev:148400, price:476},
+  {name:'Wireless Earbuds',  cat:'Electronics', units:421, rev:126300, price:300},
+  {name:'Air Purifier',      cat:'Home & Garden',units:289, rev:115600, price:400},
+  {name:'Running Shoes',     cat:'Clothing',    units:478, rev:112200, price:235},
+  {name:'Laptop Stand',      cat:'Electronics', units:534, rev:106800, price:200},
+  {name:'Yoga Mat',          cat:'Sports',      units:612, rev: 98700, price:161},
+  {name:'Coffee Maker',      cat:'Home & Garden',units:267, rev: 94100, price:352},
+  {name:'Bluetooth Speaker', cat:'Electronics', units:398, rev: 91400, price:230},
+  {name:'Winter Coat',       cat:'Clothing',    units:243, rev: 88600, price:365},
+  {name:'Resistance Bands',  cat:'Sports',      units:721, rev: 79200, price:110},
+];
+
+const segTableData = [
+  {seg:'Champions',          customers:148, orders:1244, rev:459860, aov:542, opc:8.4},
+  {seg:'Loyal Customers',    customers:196, orders:1196, rev:499928, aov:418, opc:6.1},
+  {seg:'Potential Loyalists',customers:251, orders:1079, rev:373334, aov:346, opc:4.3},
+  {seg:'At Risk',            customers:149, orders: 432, rev:123903, aov:287, opc:2.9},
+  {seg:'New Customers',      customers:153, orders: 321, rev:100152, aov:312, opc:2.1},
+  {seg:'Lost',               customers:101, orders: 121, rev: 23978, aov:198, opc:1.2},
+];
+
+// ── MONTHLY CHART ──────────────────────────────────────────
+new Chart(document.getElementById('monthlyChart'), {
+  type:'line',
+  data:{
+    labels: months,
+    datasets:[
+      { label:'Revenue', data:monthlyRev, borderColor:C.blue, backgroundColor:'rgba(59,130,246,.12)',
+        fill:true, tension:.4, pointRadius:3, pointHoverRadius:6, borderWidth:2 },
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ ...gridOpts, ticks:{ color:C.muted, maxRotation:45, font:{size:9} } },
+      y:{ ...gridOpts, ticks:{ color:C.muted, callback: fmt$ } }
+    }
+  }
+});
+
+// ── CHANNEL DONUT ─────────────────────────────────────────
+new Chart(document.getElementById('channelChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Website','Mobile App','In-Store'],
+    datasets:[{ data:[55,30,15], backgroundColor:[C.blue,C.green,C.amber],
+      borderColor:C.surface, borderWidth:4, hoverOffset:8 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{ position:'bottom', labels:{ color:C.muted, font:{size:11}, padding:14 } },
+      tooltip:{ callbacks:{ label: ctx => ` ${ctx.label}: ${ctx.parsed}%` } }
+    },
+    cutout:'66%'
+  }
+});
+
+// ── CATEGORY BAR ──────────────────────────────────────────
+new Chart(document.getElementById('categoryChart'), {
+  type:'bar',
+  data:{
+    labels: categories,
+    datasets:[{ label:'Revenue', data:catRev,
+      backgroundColor: palette, borderRadius:6, borderSkipped:false }]
+  },
+  options:{
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ ...gridOpts, ticks:{ color:C.muted, callback: fmt$ } },
+      y:{ ...gridOpts }
+    }
+  }
+});
+
+// ── QUARTERLY ─────────────────────────────────────────────
+new Chart(document.getElementById('quarterlyChart'), {
+  type:'bar',
+  data:{
+    labels: quarters,
+    datasets:[
+      { label:'2023', data:qRev23, backgroundColor:C.blue+'CC', borderRadius:5 },
+      { label:'2024', data:qRev24, backgroundColor:C.green+'CC', borderRadius:5 },
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:C.muted } } },
+    scales:{
+      x:{ ...gridOpts }, y:{ ...gridOpts, ticks:{ color:C.muted, callback: fmt$ } }
+    }
+  }
+});
+
+// ── SEGMENT DONUT ─────────────────────────────────────────
+new Chart(document.getElementById('segmentDonut'), {
+  type:'doughnut',
+  data:{
+    labels: segments,
+    datasets:[{ data:segCount, backgroundColor:palette,
+      borderColor:C.surface, borderWidth:3, hoverOffset:6 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'bottom', labels:{ color:C.muted, font:{size:10}, padding:10 } } },
+    cutout:'60%'
+  }
+});
+
+// ── SEGMENT AOV ───────────────────────────────────────────
+new Chart(document.getElementById('segmentAOV'), {
+  type:'bar',
+  data:{
+    labels: segments,
+    datasets:[{ label:'AOV', data:segAOV, backgroundColor:palette, borderRadius:6 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{
+      x:{ ...gridOpts, ticks:{ color:C.muted, font:{size:9}, maxRotation:30 } },
+      y:{ ...gridOpts, ticks:{ color:C.muted, callback: fmt$ } }
+    }
+  }
+});
+
+// ── SEGMENT FREQUENCY ─────────────────────────────────────
+new Chart(document.getElementById('segmentFreq'), {
+  type:'radar',
+  data:{
+    labels: segments,
+    datasets:[{
+      label:'Avg Orders', data:segFreq,
+      borderColor:C.teal, backgroundColor:'rgba(20,184,166,.15)',
+      pointBackgroundColor:C.teal, pointRadius:4, borderWidth:2
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{ r:{ grid:{color:C.border}, ticks:{color:C.muted,backdropColor:'transparent'},
+      pointLabels:{color:C.muted, font:{size:9}} } }
+  }
+});
+
+// ── TOP PRODUCTS TABLE ────────────────────────────────────
+const productTbody = document.getElementById('productTable');
+products.forEach((p,i) => {
+  productTbody.innerHTML += `
+    <tr>
+      <td style="color:var(--muted);font-family:'JetBrains Mono',monospace">${i+1}</td>
+      <td style="font-weight:500">${p.name}</td>
+      <td><span style="color:var(--blue);font-size:.78rem">${p.cat}</span></td>
+      <td style="font-family:'JetBrains Mono',monospace">${p.units.toLocaleString()}</td>
+      <td style="font-family:'JetBrains Mono',monospace;color:var(--green)">$${p.rev.toLocaleString()}</td>
+      <td style="font-family:'JetBrains Mono',monospace">$${p.price}</td>
+    </tr>`;
+});
+
+// ── SEGMENT TABLE ─────────────────────────────────────────
+const segBadge = { 'Champions':'champions','Loyal Customers':'loyal',
+  'Potential Loyalists':'potential','At Risk':'at-risk','New Customers':'new','Lost':'lost' };
+const segTbody = document.getElementById('segTable');
+segTableData.forEach(s => {
+  segTbody.innerHTML += `
+    <tr>
+      <td><span class="badge ${segBadge[s.seg]}">${s.seg}</span></td>
+      <td style="font-family:'JetBrains Mono',monospace">${s.customers}</td>
+      <td style="font-family:'JetBrains Mono',monospace">${s.orders.toLocaleString()}</td>
+      <td style="font-family:'JetBrains Mono',monospace;color:var(--green)">$${s.rev.toLocaleString()}</td>
+      <td style="font-family:'JetBrains Mono',monospace">$${s.aov}</td>
+      <td style="font-family:'JetBrains Mono',monospace">${s.opc}</td>
+    </tr>`;
+});
+</script>
+</body>
+</html>
